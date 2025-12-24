@@ -3,7 +3,7 @@ import chalk from 'chalk'
 import fs from 'fs'
 import { resolve } from 'import-meta-resolve'
 import path from 'path'
-import puppeteer from 'puppeteer'
+import { chromium, webkit, firefox } from 'playwright'
 import url from 'url'
 import { version } from './version.js'
 
@@ -117,17 +117,18 @@ async function cli () {
     .option('-c, --configFile [configFile]', 'JSON configuration file for mermaid.')
     .option('-C, --cssFile [cssFile]', 'CSS file for the page.')
     .option('-I, --svgId [svgId]', 'The id attribute for the SVG element to be rendered.')
-    .addOption(new Option('-s, --scale [scale]', 'Puppeteer scale factor').argParser(parseCommanderInt).default(1))
+    .addOption(new Option('-s, --scale [scale]', 'Scale factor').argParser(parseCommanderInt).default(1))
     .option('-f, --pdfFit', 'Scale PDF to fit chart')
     .option('-q, --quiet', 'Suppress log output')
-    .option('-p --puppeteerConfigFile [puppeteerConfigFile]', 'JSON configuration file for puppeteer.')
+    .option('-P, --browser <browser>', 'Browser engine to use (chromium, webkit, firefox)', 'chromium')
+    .option('-p --playwrightConfigFile [playwrightConfigFile]', 'JSON configuration file for playwright.')
     .option('--iconPacks <icons...>', 'Icon packs to use, e.g. @iconify-json/logos. These should be Iconify NPM packages that expose a icons.json file, see https://iconify.design/docs/icons/json.html. These will be downloaded from https://unkpg.com when needed.', [])
     .option('--iconPacksNamesAndUrls <prefix#iconsurl...>', 'Icon packs to use, e.g. azure#https://raw.githubusercontent.com/NakayamaKento/AzureIcons/refs/heads/main/icons.json where the name (prefix) of the icon pack is defined before the "#" and the url of the json definition after the "#". These should be Iconify json file formatted as IconifyJson, see https://iconify.design/docs/icons/json.html. These will be downloaded when needed.', [])
     .parse(process.argv)
 
   const options = commander.opts()
 
-  let { theme, width, height, input, output, outputFormat, backgroundColor, configFile, cssFile, svgId, puppeteerConfigFile, scale, pdfFit, quiet, iconPacks, iconPacksNamesAndUrls, artefacts } = options
+  let { theme, width, height, input, output, outputFormat, backgroundColor, configFile, cssFile, svgId, playwrightConfigFile, scale, pdfFit, quiet, iconPacks, iconPacksNamesAndUrls, artefacts, browser } = options
 
   // check input file
   if (!input) {
@@ -189,17 +190,12 @@ async function cli () {
     mermaidConfig = Object.assign(mermaidConfig, JSON.parse(fs.readFileSync(configFile, 'utf-8')))
   }
 
-  let puppeteerConfig = /** @type {import('puppeteer').PuppeteerLaunchOptions} */ ({
-    /*
-     * `headless: 'shell'` is not officially supported in Puppeteer v19, v20, v21,
-     * but still works. In Puppeteer v22, it uses the `chrome-headless-shell` package,
-     * which is much faster than the regular headless mode.
-     */
-    headless: 'shell'
+  let launchOptions = /** @type {import('playwright').LaunchOptions} */ ({
+    headless: true
   })
-  if (puppeteerConfigFile) {
-    checkConfigFile(puppeteerConfigFile)
-    puppeteerConfig = Object.assign(puppeteerConfig, JSON.parse(fs.readFileSync(puppeteerConfigFile, 'utf-8')))
+  if (playwrightConfigFile) {
+    checkConfigFile(playwrightConfigFile)
+    launchOptions = Object.assign(launchOptions, JSON.parse(fs.readFileSync(playwrightConfigFile, 'utf-8')))
   }
 
   // check cssFile
@@ -213,7 +209,8 @@ async function cli () {
 
   await run(
     input, output, {
-      puppeteerConfig,
+      launchOptions,
+      browser,
       quiet,
       outputFormat,
       parseMMDOptions: {
@@ -226,7 +223,7 @@ async function cli () {
 
 /**
  * @typedef {Object} ParseMDDOptions Options to pass to {@link parseMMD}
- * @property {import("puppeteer").Viewport} [viewport] - Puppeteer viewport (e.g. `width`, `height`, `deviceScaleFactor`)
+ * @property {import("playwright").ViewportSize & { deviceScaleFactor?: number }} [viewport] - Playwright viewport (e.g. `width`, `height`) + deviceScaleFactor
  * @property {string | "transparent"} [backgroundColor] - Background color.
  * @property {Parameters<import("mermaid")["default"]["initialize"]>[0]} [mermaidConfig] - Mermaid config.
  * @property {CSSStyleDeclaration["cssText"]} [myCSS] - Optional CSS text.
@@ -238,7 +235,7 @@ async function cli () {
 /**
  * Render a mermaid diagram.
  *
- * @param {import("puppeteer").Browser | import("puppeteer").BrowserContext} browser - Puppeteer Browser
+ * @param {import("playwright").Browser} browser - Playwright Browser
  * @param {string} definition - Mermaid diagram definition
  * @param {"svg" | "png" | "pdf"} outputFormat - Mermaid output format.
  * @param {ParseMDDOptions} [opt] - Options, see {@link ParseMDDOptions} for details.
@@ -246,14 +243,15 @@ async function cli () {
  * with optional metadata.
  */
 async function renderMermaid (browser, definition, outputFormat, { viewport, backgroundColor = 'white', mermaidConfig = {}, myCSS, pdfFit, svgId, iconPacks = [], iconPacksNamesAndUrls = [] } = {}) {
-  const page = await browser.newPage()
+  const context = await browser.newContext({
+    viewport: viewport ? { width: viewport.width, height: viewport.height } : undefined,
+    deviceScaleFactor: viewport ? viewport.deviceScaleFactor : undefined
+  })
+  const page = await context.newPage()
   page.on('console', (msg) => {
     console.warn(msg.text())
   })
   try {
-    if (viewport) {
-      await page.setViewport(viewport)
-    }
     const mermaidHTMLPath = path.join(__dirname, '..', 'dist', 'index.html')
     await page.goto(url.pathToFileURL(mermaidHTMLPath).href)
     await page.$eval('body', (body, backgroundColor) => {
@@ -263,7 +261,7 @@ async function renderMermaid (browser, definition, outputFormat, { viewport, bac
       page.addScriptTag({ path: mermaidIIFEPath }),
       page.addScriptTag({ path: zenumlIIFEPath })
     ])
-    const metadata = await page.$eval('#container', async (container, definition, mermaidConfig, myCSS, backgroundColor, svgId, iconPacks, iconPacksNamesAndUrls) => {
+    const metadata = await page.$eval('#container', async (container, { definition, mermaidConfig, myCSS, backgroundColor, svgId, iconPacks, iconPacksNamesAndUrls }) => {
       await Promise.all(Array.from(document.fonts, (font) => font.load()))
 
       /**
@@ -347,7 +345,7 @@ async function renderMermaid (browser, definition, outputFormat, { viewport, bac
       return {
         title, desc
       }
-    }, definition, mermaidConfig, myCSS, backgroundColor, svgId, iconPacks, iconPacksNamesAndUrls)
+    }, { definition, mermaidConfig, myCSS, backgroundColor, svgId, iconPacks, iconPacksNamesAndUrls })
 
     if (outputFormat === 'svg') {
       const svgXML = await page.$eval('svg', (svg) => {
@@ -367,12 +365,16 @@ async function renderMermaid (browser, definition, outputFormat, { viewport, bac
         const react = svg.getBoundingClientRect()
         return { x: Math.floor(react.left), y: Math.floor(react.top), width: Math.ceil(react.width), height: Math.ceil(react.height) }
       })
-      await page.setViewport({ ...viewport, width: clip.x + clip.width, height: clip.y + clip.height })
+      await page.setViewportSize({ width: clip.x + clip.width, height: clip.y + clip.height })
       return {
         ...metadata,
         data: await page.screenshot({ clip, omitBackground: backgroundColor === 'transparent' })
       }
     } else { // pdf
+      if (browser.browserType().name() !== 'chromium') {
+        warn('PDF generation is only supported in Chromium. Returning empty data.')
+        return { ...metadata, data: new Uint8Array() }
+      }
       if (pdfFit) {
         const clip = await page.$eval('svg', svg => {
           const react = svg.getBoundingClientRect()
@@ -381,7 +383,7 @@ async function renderMermaid (browser, definition, outputFormat, { viewport, bac
         return {
           ...metadata,
           data: await page.pdf({
-            omitBackground: backgroundColor === 'transparent',
+            printBackground: backgroundColor !== 'transparent',
             width: (Math.ceil(clip.width) + clip.x * 2) + 'px',
             height: (Math.ceil(clip.height) + clip.y * 2) + 'px',
             pageRanges: '1-1'
@@ -391,13 +393,14 @@ async function renderMermaid (browser, definition, outputFormat, { viewport, bac
         return {
           ...metadata,
           data: await page.pdf({
-            omitBackground: backgroundColor === 'transparent'
+            printBackground: backgroundColor !== 'transparent'
           })
         }
       }
     }
   } finally {
     await page.close()
+    await context.close()
   }
 }
 
@@ -435,14 +438,15 @@ function markdownImage ({ url, title, alt }) {
  * If this is `undefined`, loads the mermaid definition from stdin.
  * @param {`${string}.${"md" | "markdown" | "svg" | "png" | "pdf"}` | "/dev/stdout"} output - Path to the output file.
  * @param {Object} [opts] - Options
- * @param {import("puppeteer").LaunchOptions} [opts.puppeteerConfig] - Puppeteer launch options.
+ * @param {import("playwright").LaunchOptions} [opts.launchOptions] - Playwright launch options.
+ * @param {string} [opts.browser] - Browser engine to use (chromium, webkit, firefox).
  * @param {boolean} [opts.quiet] - If set, suppress log output.
  * @param {"svg" | "png" | "pdf"} [opts.outputFormat] - Mermaid output format.
  * @param {string} [opts.artefacts] - Path to the artefacts directory.
  * Defaults to `output` extension. Overrides `output` extension if set.
  * @param {ParseMDDOptions} [opts.parseMMDOptions] - Options to pass to {@link parseMMDOptions}.
  */
-async function run (input, output, { puppeteerConfig = {}, quiet = false, outputFormat, parseMMDOptions, artefacts } = {}) {
+async function run (input, output, { launchOptions = {}, browser: browserName = 'chromium', quiet = false, outputFormat, parseMMDOptions, artefacts } = {}) {
   /**
    * Logs the given message to stdout, unless `quiet` is set to `true`.
    *
@@ -458,7 +462,7 @@ async function run (input, output, { puppeteerConfig = {}, quiet = false, output
   const mermaidChartsInMarkdown = /^[^\S\n]*[`:]{3}(?:mermaid)([^\S\n]*\r?\n([\s\S]*?))[`:]{3}[^\S\n]*$/
   const mermaidChartsInMarkdownRegexGlobal = new RegExp(mermaidChartsInMarkdown, 'gm')
   /**
-   * @type {puppeteer.Browser | undefined}
+   * @type {import("playwright").Browser | undefined}
    * Lazy-loaded browser instance, only created when needed.
    */
   let browser
@@ -488,7 +492,8 @@ async function run (input, output, { puppeteerConfig = {}, quiet = false, output
       const imagePromises = []
       for (const mermaidCodeblockMatch of definition.matchAll(mermaidChartsInMarkdownRegexGlobal)) {
         if (browser === undefined) {
-          browser = await puppeteer.launch(puppeteerConfig)
+          const browserType = { chromium, webkit, firefox }[browserName] || chromium
+          browser = await browserType.launch(launchOptions)
         }
         const mermaidDefinition = mermaidCodeblockMatch[2]
 
@@ -548,7 +553,8 @@ async function run (input, output, { puppeteerConfig = {}, quiet = false, output
       }
     } else {
       info('Generating single mermaid chart')
-      browser = await puppeteer.launch(puppeteerConfig)
+      const browserType = { chromium, webkit, firefox }[browserName] || chromium
+      browser = await browserType.launch(launchOptions)
       const { data } = await renderMermaid(browser, definition, outputFormat, parseMMDOptions)
       await output !== '/dev/stdout'
         ? fs.promises.writeFile(output, data)

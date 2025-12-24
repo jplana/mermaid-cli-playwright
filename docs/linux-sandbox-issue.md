@@ -10,7 +10,7 @@ First and foremost, you should not run as root and you should upgrade your Linux
 
 But if you don't want to follow the advice above and just want to disable sandbox, here you go:
 
-Create a `puppeteer-config.json` file:
+Create a `playwright-config.json` file:
 
 ```json
 {
@@ -21,5 +21,5 @@ Create a `puppeteer-config.json` file:
 And when you invoke `mmdc`:
 
 ```sh
-mmdc -p puppeteer-config.json ...
+mmdc -p playwright-config.json ...
 ```

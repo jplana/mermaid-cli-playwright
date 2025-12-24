@@ -1,6 +1,6 @@
 import fs from 'fs/promises'
 // Can't use async to load workflow entries, see https://github.com/facebook/jest/issues/2235
-import { readdirSync, createReadStream } from 'fs'
+import { readdirSync, createReadStream, existsSync } from 'fs'
 import { exec, execFile } from 'child_process'
 
 // Joins together directory/file names in a OS independent way
@@ -11,7 +11,7 @@ import { promisify } from 'util'
 import { expect, beforeAll, afterAll, describe, test } from '@jest/globals'
 
 import { run, renderMermaid } from '../src/index.js'
-import puppeteer from 'puppeteer'
+import { chromium, webkit, firefox } from 'playwright'
 import { pipeline } from 'stream'
 
 const workflows = ['test-positive', 'test-negative']
@@ -40,11 +40,11 @@ async function compileDiagramFromStdin (workflow, file, format) {
  * @param {string} file - Name of mermaid input file relative to workflow folder.
  * @param {"svg" | "pdf" | "png" | "md"} format - Format of output file.
  * @param {Object} [options] - Optional options.
- * @param {string} [options.puppeteerConfigFile] - If set, puppeteerConfigFile.
+ * @param {string} [options.playwrightConfigFile] - If set, playwrightConfigFile.
  * Must be relative to workflow folder.
  * @throws {Error} if mmdc fails to launch, or if it has exitCode != 0
  */
-async function compileDiagram (workflow, file, format, { puppeteerConfigFile } = {}) {
+async function compileDiagram (workflow, file, format, { playwrightConfigFile } = {}) {
   const result = file.replace(/\.(?:mmd|md|markdown)$/, '.' + format)
 
   const args = [
@@ -59,8 +59,8 @@ async function compileDiagram (workflow, file, format, { puppeteerConfigFile } =
     'lightgray'
   ]
 
-  if (puppeteerConfigFile) {
-    args.push('--puppeteerConfigFile', join(workflow, puppeteerConfigFile))
+  if (playwrightConfigFile) {
+    args.push('--playwrightConfigFile', join(workflow, playwrightConfigFile))
   }
 
   // execFile will throw with stderr if there is a non-zero exit code
@@ -95,7 +95,7 @@ function expectBytesAreFormat (bytes, fileType) {
 
 let browser
 beforeAll(async () => {
-  browser = await puppeteer.launch({ headless: 'shell' })
+  browser = await chromium.launch({ headless: true })
 })
 afterAll(async () => {
   if (browser) {
@@ -125,7 +125,8 @@ describe('mermaid-cli', () => {
         formats.push('markdown')
       }
       const shouldError = /expect-error/.test(file)
-      test.concurrent.each(formats)(`${shouldError ? 'should fail' : 'should compile'} ${file} to format %s`, async (format) => {
+      const eachTest = /\.(md|markdown)$/.test(file) ? test.each : test.concurrent.each
+      eachTest(formats)(`${shouldError ? 'should fail' : 'should compile'} ${file} to format %s`, async (format) => {
         const promise = compileDiagram(workflow, file, format)
         if (shouldError) {
           await expect(promise).rejects.toThrow()
@@ -150,11 +151,11 @@ describe('mermaid-cli', () => {
   })
 
   test('should error on mmdc failure', async () => {
-    // should work with default puppeteerConfigFile
+    // should work with default playwrightConfigFile
     await compileDiagram('test-positive', 'sequence.mmd', 'svg')
     await expect(
-      compileDiagram('test-positive', 'sequence.mmd', 'svg', { puppeteerConfigFile: '../test-negative/puppeteerTimeoutConfig.json' })
-    ).rejects.toThrow('TimeoutError: Timed out after 1 ms')
+      compileDiagram('test-positive', 'sequence.mmd', 'svg', { playwrightConfigFile: '../test-negative/playwrightTimeoutConfig.json' })
+    ).rejects.toThrow(/timeout.*1 ?ms/i)
   }, timeout)
 
   test('should warn when reading from stdin with missing --input', async () => {
@@ -400,6 +401,36 @@ describe("NodeJS API (import ... from '@mermaid-js/mermaid-cli')", () => {
       expectBytesAreFormat(await fs.readFile(expectedOutput), format)
     }, timeout)
 
+    describe('browser engines', () => {
+      const hasWebkit = existsSync(webkit.executablePath())
+      const hasFirefox = existsSync(firefox.executablePath())
+
+      const testWebkit = hasWebkit ? test : test.skip
+      const testFirefox = hasFirefox ? test : test.skip
+
+      testWebkit('should write svg using webkit', async () => {
+        const expectedOutput = 'test-output/flowchart1-run-output-test.webkit.svg'
+        await fs.rm(expectedOutput, { force: true })
+        await run(
+          'test-positive/flowchart1.mmd',
+          expectedOutput,
+          { quiet: true, outputFormat: 'svg', browser: 'webkit' }
+        )
+        expectBytesAreFormat(await fs.readFile(expectedOutput), 'svg')
+      }, timeout)
+
+      testFirefox('should write svg using firefox', async () => {
+        const expectedOutput = 'test-output/flowchart1-run-output-test.firefox.svg'
+        await fs.rm(expectedOutput, { force: true })
+        await run(
+          'test-positive/flowchart1.mmd',
+          expectedOutput,
+          { quiet: true, outputFormat: 'svg', browser: 'firefox' }
+        )
+        expectBytesAreFormat(await fs.readFile(expectedOutput), 'svg')
+      }, timeout)
+    })
+
     describe.each(workflows)('testing workflow %s', (workflow) => {
       // Can't use async to load workflow entries, see https://github.com/facebook/jest/issues/2235
       for (const file of readdirSync(workflow)) {
@@ -414,7 +445,7 @@ describe("NodeJS API (import ... from '@mermaid-js/mermaid-cli')", () => {
           formats.push('markdown')
         }
         const shouldError = /expect-error/.test(file)
-        test.concurrent.each(formats)(`${shouldError ? 'should fail' : 'should compile'} ${file} to format %s`, async (format) => {
+        test.each(formats)(`${shouldError ? 'should fail' : 'should compile'} ${file} to format %s`, async (format) => {
           const result = file.replace(/\.(?:mmd|md|markdown)$/, `-run.${format}`)
           const promise = run(join(workflow, file), join(out, result), { quiet: true })
           if (shouldError) {

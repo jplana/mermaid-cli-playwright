@@ -1,7 +1,7 @@
 FROM node:18.20-alpine3.19
 
 ENV CHROME_BIN="/usr/bin/chromium-browser" \
-    PUPPETEER_SKIP_DOWNLOAD="true" 
+    PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD="true" 
 
 ARG VERSION
 
@@ -13,8 +13,8 @@ USER mermaidcli
 WORKDIR /home/mermaidcli
 RUN npm install @mermaid-js/mermaid-cli@$VERSION
 
-ADD puppeteer-config.json  /puppeteer-config.json
+ADD playwright-config-docker.json  /playwright-config.json
 
 WORKDIR /data
-ENTRYPOINT ["/home/mermaidcli/node_modules/.bin/mmdc", "-p", "/puppeteer-config.json"]
+ENTRYPOINT ["/home/mermaidcli/node_modules/.bin/mmdc", "-p", "/playwright-config.json"]
 CMD [ "--help" ]
