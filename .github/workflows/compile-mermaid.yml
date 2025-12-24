@@ -5,6 +5,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
 
     env:
       DOCKERFILE: DockerfileBuild
@@ -59,7 +62,7 @@ jobs:
       - name: Upload diagrams to percy for automatic inspection
         # only run on push
         # For PRs, the ./upload-percy.yml file is used instead
-        if: github.event_name == 'push' && secrets.PERCY_TOKEN != ''
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && secrets.PERCY_TOKEN != ''
         # copied from https://docs.percy.io/docs/github-actions
         # should automatically upload `.png`
         run: npx @percy/cli upload "$INPUT_DATA"

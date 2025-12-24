@@ -50,7 +50,14 @@ jobs:
             });
             const fs = require('fs');
             fs.writeFileSync('${{github.workspace}}/mmdc-output.zip', Buffer.from(download.data));
-      - run: unzip mmdc-output.zip
+      - name: Validate and unzip artifact
+        run: |
+          # Basic protection against zip-slip style paths.
+          if unzip -Z1 mmdc-output.zip | grep -E '(^/|(^|/)\.\.(/|$))' -n; then
+            echo "Unsafe paths found in artifact zip; refusing to extract."
+            exit 1
+          fi
+          unzip -q mmdc-output.zip
       - name: 'Upload to Percy'
         # copied from https://docs.percy.io/docs/github-actions
         # should automatically upload `.png`
