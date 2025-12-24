@@ -43,7 +43,7 @@ jobs:
 
       - name: The job has failed
         if: ${{ failure() }}
-        uses: actions/upload-artifact@v4.6.2
+        uses: actions/upload-artifact@v6.0.0
         with:
           name: npm-logs
           path: /home/runner/.npm/_logs
@@ -78,7 +78,7 @@ jobs:
           for i in $(ls test-positive/*.mmd); do cat $i | docker run -i -v $(pwd):/data ghcr.io/${{env.GITHUB_REPOSITORY_LOWER_CASE}}:${{env.RELEASE_VERSION}} -o /data/$i-stdin.svg; done
 
       # For manual inspection of the generated artifacts
-      - uses: actions/upload-artifact@v4.6.2
+      - uses: actions/upload-artifact@v6.0.0
         with:
           name: output
           path: ./test-positive
