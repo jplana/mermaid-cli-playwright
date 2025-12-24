@@ -1,22 +1,20 @@
 # Reviewing a PR
 
-## Running Percy Visual Inspection tests from a PR from a fork
+## Running CI steps that require secrets from a fork
 
-In order to run Percy visual inspection tests, a PR from a fork may have to
-be brought into the main repo.
+Some CI steps (for example, publishing images/packages or uploading snapshots)
+may require GitHub Secrets, which are not available to workflows triggered from
+forks.
 
-This is because uploading to Percy requires a GitHub Secret token, which cannot
-be accessed from forks for security reasons.
-
-After you have reviewed the work, and made sure there is no security exploit
-(e.g. no `echo "$TOKEN"`), then you can run the following to get percy working:
+After review, you can bring a fork PR branch into the main repo to run those
+steps with secrets available:
 
 ```bash
 git switch -c "<NAME_OF_YOUR_BRANCH>"
-git pull "https://github.com/<NAME_OF_YOUR_USERNAME>/mermaid-cli.git" "<NAME_OF_YOUR_BRANCH>"
+git pull "https://github.com/<NAME_OF_YOUR_USERNAME>/mermaid-cli-playwright.git" "<NAME_OF_YOUR_BRANCH>"
 # Make sure the commit hash matches the commit hash of the PR you reviewed
 git log --max-count=1
-git push git@github.com:mermaid-js/mermaid-cli.git "<NAME_OF_YOUR_BRANCH>"
+git push git@github.com:jplana/mermaid-cli-playwright.git "<NAME_OF_YOUR_BRANCH>"
 ```
 
 After pushing, CI should re-run on that commit, and Percy should show up on the

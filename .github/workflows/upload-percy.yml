@@ -13,7 +13,7 @@ name: Upload to Percy
 
 on:
   workflow_run:
-    workflows: ["Build, test and deploy mermaid-cli Docker image"]
+    workflows: ["Build and test Docker image"]
     types:
       - completed
 
@@ -21,7 +21,8 @@ jobs:
   upload:
     if: >
       ${{ github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.conclusion == 'success' }}
+      github.event.workflow_run.conclusion == 'success' &&
+      secrets.PERCY_TOKEN != '' }}
     permissions:
       # disable unused permissions
       actions: read

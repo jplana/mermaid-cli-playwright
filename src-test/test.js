@@ -319,7 +319,7 @@ describe('mermaid-cli', () => {
   }, timeout)
 })
 
-describe("NodeJS API (import ... from '@mermaid-js/mermaid-cli')", () => {
+describe("NodeJS API (import ... from 'mermaid-cli-playwright')", () => {
   beforeAll(async () => {
     await fs.mkdir(join(out, './svg/dist/'), { recursive: true })
   })

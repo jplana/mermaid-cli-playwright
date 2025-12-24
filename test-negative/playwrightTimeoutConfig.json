@@ -1,0 +1,4 @@
+{
+    "//comment": "setting a timeout of 1ms means playwright should always fail",
+    "timeout": 1
+}

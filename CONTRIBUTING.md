@@ -7,6 +7,8 @@
 
 Hi there! I'm thrilled that you'd like to contribute to this project. Your help is essential for keeping it great.
 
+This repository started as a fork of `mermaid-js/mermaid-cli` and intentionally diverges to use Playwright (including WebKit support). See `ORIGIN.md` for context.
+
 Please note that this project is released with a [Contributor Code of Conduct][code-of-conduct]. By participating in this project you agree to abide by its terms.
 
 ## Submitting a pull request
@@ -35,4 +37,3 @@ Work in the Progress pull requests are also welcome to get feedback early on, or
 - [How to Contribute to Open Source](https://opensource.guide/how-to-contribute/)
 - [Using Pull Requests](https://help.github.com/articles/about-pull-requests/)
 - [GitHub Help](https://help.github.com)
-

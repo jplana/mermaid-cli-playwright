@@ -12,6 +12,6 @@ Describe the way your implementation works or what design decisions you made if 
 
 Make sure you
 
-- [ ] :book: have read the [contribution guidelines](https://github.com/mermaid-js/mermaid-cli/blob/master/CONTRIBUTING.md)
+- [ ] :book: have read the [contribution guidelines](../CONTRIBUTING.md)
 - [ ] :computer: have added unit/e2e tests (if appropriate)
-- [ ] :bookmark: targeted `master` branch
+- [ ] :bookmark: targeted `main` branch

@@ -11,7 +11,7 @@ RUN chmod 755 install-dependencies.sh && /bin/sh install-dependencies.sh
 RUN adduser -D mermaidcli
 USER mermaidcli
 WORKDIR /home/mermaidcli
-RUN npm install @mermaid-js/mermaid-cli@$VERSION
+RUN npm install mermaid-cli-playwright@$VERSION
 
 ADD playwright-config-docker.json  /playwright-config.json
 

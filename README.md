@@ -1,18 +1,19 @@
-# mermaid-cli
+# mermaid-cli-playwright
 
-[![npm version](https://img.shields.io/npm/v/@mermaid-js/mermaid-cli)](https://www.npmjs.com/package/@mermaid-js/mermaid-cli)
-[![node-lts (scoped)](https://img.shields.io/node/v-lts/@mermaid-js/mermaid-cli)](https://www.npmjs.com/package/@mermaid-js/mermaid-cli)
-[![Docker Image Version (latest semver)](https://img.shields.io/docker/v/minlag/mermaid-cli?label=Dockerhub)](https://hub.docker.com/r/minlag/mermaid-cli)
-[![Build, test and deploy mermaid-cli Docker image](https://github.com/mermaid-js/mermaid-cli/actions/workflows/compile-mermaid.yml/badge.svg)](https://github.com/mermaid-js/mermaid-cli/actions/workflows/compile-mermaid.yml)
-[![This project is using Percy.io for visual regression testing.](https://percy.io/static/images/percy-badge.svg)](https://percy.io/Mermaid/mermaid-cli)
-[![Join our Slack!](https://img.shields.io/static/v1?message=join%20chat&color=9cf&logo=slack&label=slack)](https://join.slack.com/t/mermaid-talk/shared_invite/enQtNzc4NDIyNzk4OTAyLWVhYjQxOTI2OTg4YmE1ZmJkY2Y4MTU3ODliYmIwOTY3NDJlYjA0YjIyZTdkMDMyZTUwOGI0NjEzYmEwODcwOTE)
+[![Test](https://github.com/jplana/mermaid-cli-playwright/actions/workflows/test.yml/badge.svg)](https://github.com/jplana/mermaid-cli-playwright/actions/workflows/test.yml)
 
-This is a command-line interface (CLI) for [mermaid](https://mermaid.js.org/). It takes a mermaid definition file as input and generates an SVG/PNG/PDF file as output.
+This is a command-line interface (CLI) for [mermaid](https://mermaid.js.org/) that renders diagrams via Playwright (Chromium/Firefox/WebKit).
+
+## Project origin / why a new repo?
+
+This project started as a fork of `mermaid-js/mermaid-cli` and is maintained as a separate project because it switches the rendering backend from Puppeteer to Playwright to support more browser engines (especially WebKit).
+
+See `ORIGIN.md` for details.
 
 ## Installation
 
 ```sh
-npm install -g @mermaid-js/mermaid-cli
+npm install -g mermaid-cli-playwright
 ```
 
 ## Usage
@@ -126,33 +127,23 @@ mmdc -h
 ## Use Docker/Podman:
 
 ```sh
-docker pull minlag/mermaid-cli
+docker pull ghcr.io/jplana/mermaid-cli-playwright:latest
 ```
 
-or pull from Github Container Registry
-
-```sh
-docker pull ghcr.io/mermaid-js/mermaid-cli/mermaid-cli
-```
-
-or e.g. version 8.8.0
-
-```sh
-docker pull minlag/mermaid-cli:8.8.0
-```
+Alternatively, build locally from `DockerfileBuild`.
 
 The container looks for input files in `/data`. So for example, if you have a
 diagram defined on your system in `/path/to/diagrams/diagram.mmd`, you can use
 the container to generate an SVG file as follows:
 
 ```sh
-docker run --rm -u `id -u`:`id -g` -v /path/to/diagrams:/data minlag/mermaid-cli -i diagram.mmd
+docker run --rm -u `id -u`:`id -g` -v /path/to/diagrams:/data ghcr.io/jplana/mermaid-cli-playwright:latest -i diagram.mmd
 ```
 
 Or, if using [Podman](https://podman.io/), instead do:
 
 ```sh
-podman run --userns keep-id --user ${UID} --rm -v /path/to/diagrams:/data:z ghcr.io/mermaid-js/mermaid-cli/mermaid-cli -i diagram.mmd
+podman run --userns keep-id --user ${UID} --rm -v /path/to/diagrams:/data:z ghcr.io/jplana/mermaid-cli-playwright:latest -i diagram.mmd
 ```
 
 The key differences in the podman command versus the docker command are:
@@ -164,7 +155,7 @@ In previous version, the input files were mounted in `/home/mermaidcli`. You can
 restore this behaviour with the `--workdir` option:
 
 ```sh
-docker run [...] --workdir=/home/mermaidcli minlag/mermaid-cli [...]
+docker run [...] --workdir=/home/mermaidcli ghcr.io/jplana/mermaid-cli-playwright:latest [...]
 ```
 
 
@@ -175,7 +166,7 @@ Please be aware that **the NodeJS API is not covered by semver**, as `mermaid-cl
 `mermaid`'s versioning.
 
 ```js
-import { run } from "@mermaid-js/mermaid-cli"
+import { run } from "mermaid-cli-playwright"
 
 await run(
    "input.mmd", "output.svg", // {optional options},
@@ -188,7 +179,7 @@ Some people are [having issues](https://github.com/mermaidjs/mermaid.cli/issues/
 installing this tool globally. Installing it locally is an alternative solution:
 
 ```
-npm install @mermaid-js/mermaid-cli
+npm install mermaid-cli-playwright
 ./node_modules/.bin/mmdc -h
 ```
 
@@ -197,7 +188,7 @@ npm install @mermaid-js/mermaid-cli
 [`npx`](https://www.npmjs.com/package/npx) is installed by default with NPM. It
 downloads and runs commands at the same time.  To use Mermaid CLI with npx, you
 need to use the `-p` flag because the package name is different than the command
-it installs (`mmdc`).  `npx -p @mermaid-js/mermaid-cli mmdc -h`
+it installs (`mmdc`). `npx -p mermaid-cli-playwright mmdc -h`
 
 
 ## Install with [brew](https://brew.sh)
